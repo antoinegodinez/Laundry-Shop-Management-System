@@ -36,7 +36,7 @@
         <td><strong>{{ o.tracking_code }}</strong></td>
         <td>{{ o.customer_name }}<br><small>{{ o.customer_phone }}</small></td>
         <td>
-          <span class="badge {% if o.status == 'Claimed' %}badge-ok{% elif o.due_at < now_iso %}badge-warn{% else %}badge-info{% endif %}">
+          <span class="badge {% if o.status == 'Claimed' %}badge-ok{% elif (o.due_at|string) < now_iso %}badge-warn{% else %}badge-info{% endif %}">
             {{ o.status }}
           </span>
         </td>
