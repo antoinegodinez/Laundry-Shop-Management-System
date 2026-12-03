@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}User Profile — LSMS{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;">
+  <h2 style="margin-top:0;">My Account Profile</h2>
+  <p><strong>User ID:</strong> {{ user.user_id }} &middot; <strong>Username:</strong> {{ user.username }} &middot; <strong>Role:</strong> {{ user.role }}</p>
+  <p style="font-size:0.88rem;color:#64748b;">Created: {{ user.created_at }} &middot; Last Login: {{ user.last_login_at or 'Current Session' }}</p>
+  <form method="post">
+    <label for="full_name">Full Name</label>
+    <input id="full_name" name="full_name" value="{{ user.full_name }}" required>
+    <label for="new_password">New Password (leave blank to keep current)</label>
+    <input id="new_password" name="new_password" type="password">
+    <label for="confirm_password">Confirm New Password</label>
+    <input id="confirm_password" name="confirm_password" type="password">
+    <div style="margin-top:16px;">
+      <button type="submit">Save Profile Changes</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

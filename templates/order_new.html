@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}New Laundry Order — LSMS{% endblock %}
+{% block content %}
+<div class="card" style="max-width:680px;">
+  <h2 style="margin-top:0;">Create Laundry Order</h2>
+  <form method="post">
+    <label for="customer_mode">Customer Selection</label>
+    <select id="customer_mode" name="customer_mode" onchange="toggleCust(this.value)">
+      <option value="existing">Select Existing Customer</option>
+      <option value="new">Register New Customer</option>
+    </select>
+
+    <div id="existing_cust_box">
+      <label for="customer_id">Existing Customer</label>
+      <select id="customer_id" name="customer_id">
+        {% for c in customers %}
+        <option value="{{ c.id }}">{{ c.full_name }} ({{ c.phone_number }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div id="new_cust_box" style="display:none;background:#f8fafc;padding:12px;border-radius:8px;margin-top:10px;">
+      <label for="new_customer_name">New Customer Full Name</label>
+      <input id="new_customer_name" name="new_customer_name">
+      <label for="new_customer_phone">Contact Number</label>
+      <input id="new_customer_phone" name="new_customer_phone" placeholder="09XXXXXXXXX">
+      <label for="new_customer_notes">Address / Default Care Notes (optional)</label>
+      <input id="new_customer_notes" name="new_customer_notes">
+    </div>
+
+    <label for="service_id">Laundry Service</label>
+    <select id="service_id" name="service_id" required>
+      {% for s in services %}
+      <option value="{{ s.id }}">{{ s.service_name }} — PHP {{ "%.2f"|format(s.unit_rate) }}/{{ s.pricing_unit }} (min {{ s.min_quantity }})</option>
+      {% endfor %}
+    </select>
+
+    <label for="quantity">Weight (kg) or Item Count (pieces)</label>
+    <input id="quantity" name="quantity" type="number" step="0.1" min="0.1" value="3.0" required>
+
+    <label for="initial_payment">Initial Payment at Drop-Off (PHP)</label>
+    <input id="initial_payment" name="initial_payment" type="number" step="0.01" min="0" value="0">
+
+    <label for="payment_method">Payment Method</label>
+    <select id="payment_method" name="payment_method">
+      <option value="Cash">Cash</option>
+      <option value="E-Wallet/Bank Transfer">E-Wallet/Bank Transfer</option>
+    </select>
+
+    <label for="special_notes">Special Garment Instructions</label>
+    <textarea id="special_notes" name="special_notes" rows="2"></textarea>
+
+    <div style="margin-top:16px;">
+      <button type="submit">Log Order &amp; Generate Claim Slip</button>
+      <a class="btn btn-secondary" href="{{ url_for('orders_list') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+<script>
+function toggleCust(val) {
+  document.getElementById('existing_cust_box').style.display = val === 'existing' ? 'block' : 'none';
+  document.getElementById('new_cust_box').style.display = val === 'new' ? 'block' : 'none';
+}
+</script>
+{% endblock %}

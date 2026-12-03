@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Login — LSMS{% endblock %}
+{% block content %}
+<div class="card auth-box">
+  <h2>Laundry Shop Management System</h2>
+  <p style="color:#475569;font-size:0.92rem;">Sign in with your staff or manager account.</p>
+  <form method="post">
+    <label for="username">Username</label>
+    <input id="username" name="username" required autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required autocomplete="current-password">
+    <div style="margin-top:16px;">
+      <button type="submit" style="width:100%;">Log In</button>
+    </div>
+  </form>
+  <p style="margin-top:14px;font-size:0.9rem;">Need an account? <a href="{{ url_for('register') }}">Register here</a></p>
+  <hr style="border:none;border-top:1px solid #e2e8f0;margin:14px 0;">
+  <div style="font-size:0.83rem;color:#64748b;">
+    <strong>Test Accounts:</strong><br>
+    Manager: <code>manager1</code> / <code>Manager@123</code><br>
+    Attendant: <code>attendant1</code> / <code>Attendant@123</code>
+  </div>
+</div>
+{% endblock %}
