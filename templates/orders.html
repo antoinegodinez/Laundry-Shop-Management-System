@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Laundry Orders — LSMS{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <h2 style="margin:0;">Laundry Orders</h2>
+    <a class="btn" href="{{ url_for('order_create') }}">+ New Order</a>
+  </div>
+  <form method="get" style="display:grid;grid-template-columns:2fr 1fr auto;gap:10px;margin-top:14px;">
+    <input name="q" placeholder="Search by tracking code, customer name, or phone..." value="{{ q }}">
+    <select name="status">
+      <option value="">All Stages</option>
+      {% for st in order_stages %}
+      <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Tracking Code</th>
+        <th>Customer</th>
+        <th>Stage</th>
+        <th>Due At</th>
+        <th>Total</th>
+        <th>Balance</th>
+        <th>Logged By</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for o in orders %}
+      <tr>
+        <td><strong>{{ o.tracking_code }}</strong></td>
+        <td>{{ o.customer_name }}<br><small>{{ o.customer_phone }}</small></td>
+        <td>
+          <span class="badge {% if o.status == 'Claimed' %}badge-ok{% elif o.due_at < now_iso %}badge-warn{% else %}badge-info{% endif %}">
+            {{ o.status }}
+          </span>
+        </td>
+        <td>{{ o.due_at }}</td>
+        <td>PHP {{ "%.2f"|format(o.total_amount) }}</td>
+        <td>PHP {{ "%.2f"|format(o.balance_due) }}</td>
+        <td>{{ o.created_by_name }}</td>
+        <td><a class="btn" style="padding:5px 10px;" href="{{ url_for('order_detail', order_id=o.id) }}">View</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8">No matching orders found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

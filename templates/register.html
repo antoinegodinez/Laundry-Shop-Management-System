@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Register Account — LSMS{% endblock %}
+{% block content %}
+<div class="card auth-box">
+  <h2>Create Staff Account</h2>
+  <form method="post">
+    <label for="full_name">Full Name</label>
+    <input id="full_name" name="full_name" required>
+    <label for="username">Username (4–20 lowercase chars)</label>
+    <input id="username" name="username" required>
+    <label for="role">Role</label>
+    <select id="role" name="role" required>
+      {% for r in roles %}
+      <option value="{{ r }}">{{ r }}</option>
+      {% endfor %}
+    </select>
+    <label for="password">Password (min 8 characters)</label>
+    <input id="password" name="password" type="password" required>
+    <label for="confirm_password">Confirm Password</label>
+    <input id="confirm_password" name="confirm_password" type="password" required>
+    <div style="margin-top:16px;">
+      <button type="submit" style="width:100%;">Create Account</button>
+    </div>
+  </form>
+  <p style="margin-top:14px;font-size:0.9rem;">Already registered? <a href="{{ url_for('login') }}">Back to Login</a></p>
+</div>
+{% endblock %}
