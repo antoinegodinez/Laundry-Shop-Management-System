@@ -14,6 +14,7 @@ from flask import (
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+import db
 from db import DataStore
 
 load_dotenv()
@@ -81,7 +82,7 @@ def manager_required(fn):
         if not user:
             flash("Please log in first.", "error")
             return redirect(url_for("login"))
-        if user.get("role") != "Shop Manager / Owner":
+        if (user.get("role") or "").strip().lower() not in ("manager", "shop manager / owner", "shop manager"): 
             flash("Access denied: Shop Manager / Owner role required.", "error")
             return redirect(url_for("dashboard"))
         return fn(*args, **kwargs)
@@ -223,7 +224,7 @@ def login():
     return render_template("login.html")
 
 
-@app.route("/logout", methods=["POST"])
+@app.route("/logout", methods=["GET", "POST"])
 def logout():
     session.clear()
     flash("You have been logged out securely.", "success")
@@ -321,151 +322,6 @@ def orders_list():
         now_iso=datetime.now().isoformat(timespec="minutes"),
     )
 
-
-@app.route("/orders/new", methods=["GET", "POST"])
-@login_required
-def order_create():
-    user = get_current_user()
-    customers = store.get_all("customers")
-    services = [s for s in store.get_all("service_types") if s.get("is_active", True)]
-
-    if request.method == "POST":
-        customer_mode = request.form.get("customer_mode", "existing")
-        customer_id = request.form.get("customer_id", "").strip()
-        new_cust_name = request.form.get("new_customer_name", "").strip()
-        new_cust_phone = request.form.get("new_customer_phone", "").strip()
-        new_cust_notes = request.form.get("new_customer_notes", "").strip()
-        service_id = request.form.get("service_id", "").strip()
-        qty_raw = request.form.get("quantity", "0").strip()
-        initial_payment_raw = request.form.get("initial_payment", "0").strip()
-        payment_method = request.form.get("payment_method", "Cash").strip()
-        special_notes = request.form.get("special_notes", "").strip()
-
-        # Resolve or create customer
-        if customer_mode == "new":
-            if not new_cust_name or not new_cust_phone:
-                flash("New customer full name and contact number are required.", "error")
-                return render_template("order_new.html", customers=customers, services=services)
-            existing_phone = store.find_one("customers", "phone_number", new_cust_phone)
-            if existing_phone:
-                customer = existing_phone
-            else:
-                cid = f"CUST-{uuid.uuid4().hex[:6].upper()}"
-                customer = store.insert(
-                    "customers",
-                    {
-                        "customer_id": cid,
-                        "full_name": new_cust_name,
-                        "phone_number": new_cust_phone,
-                        "address_notes": new_cust_notes,
-                        "created_at": datetime.now().isoformat(timespec="seconds"),
-                    },
-                    doc_id=cid,
-                )
-        else:
-            customer = store.get_by_id("customers", customer_id)
-            if not customer:
-                flash("Please select a valid customer or register a new one.", "error")
-                return render_template("order_new.html", customers=customers, services=services)
-
-        service = store.get_by_id("service_types", service_id)
-        if not service:
-            flash("Please select a valid laundry service.", "error")
-            return render_template("order_new.html", customers=customers, services=services)
-
-        try:
-            quantity = float(qty_raw)
-            initial_payment = float(initial_payment_raw or 0)
-        except ValueError:
-            flash("Weight/quantity and payment amount must be valid numbers.", "error")
-            return render_template("order_new.html", customers=customers, services=services)
-
-        min_qty = float(service.get("min_quantity", 1))
-        if quantity < min_qty:
-            flash(
-                f"Minimum quantity for {service['service_name']} is {min_qty} {service['pricing_unit']}.",
-                "error",
-            )
-            return render_template("order_new.html", customers=customers, services=services)
-
-        unit_rate = float(service["unit_rate"])
-        total_amount = round(quantity * unit_rate, 2)
-
-        if initial_payment < 0 or initial_payment > total_amount:
-            flash("Initial payment must be between 0.00 and the total order amount.", "error")
-            return render_template("order_new.html", customers=customers, services=services)
-
-        balance_due = round(total_amount - initial_payment, 2)
-        now_dt = datetime.now()
-        now_iso = now_dt.isoformat(timespec="seconds")
-        due_iso = (now_dt + timedelta(hours=int(service.get("turnaround_hours", 24)))).isoformat(
-            timespec="minutes"
-        )
-        short_num = uuid.uuid4().hex[:4].upper()
-        order_id = f"ORD-{short_num}"
-        tracking_code = f"LSMS-{now_dt.year}-{short_num}"
-
-        order_record = store.insert(
-            "laundry_orders",
-            {
-                "order_id": order_id,
-                "tracking_code": tracking_code,
-                "customer_id": customer["id"],
-                "customer_name": customer["full_name"],
-                "customer_phone": customer["phone_number"],
-                "created_by_user_id": user["id"],
-                "created_by_name": user["full_name"],
-                "status": "Received",
-                "total_amount": total_amount,
-                "amount_paid": round(initial_payment, 2),
-                "balance_due": balance_due,
-                "special_notes": special_notes or customer.get("address_notes", ""),
-                "due_at": due_iso,
-                "received_at": now_iso,
-                "claimed_at": None,
-                "stage_logs": [
-                    {"stage": "Received", "by": user["full_name"], "at": now_iso}
-                ],
-            },
-            doc_id=order_id,
-        )
-
-        item_id = f"ITEM-{uuid.uuid4().hex[:6].upper()}"
-        store.insert(
-            "order_items",
-            {
-                "order_item_id": item_id,
-                "order_id": order_id,
-                "service_id": service["id"],
-                "service_name": service["service_name"],
-                "pricing_unit": service["pricing_unit"],
-                "quantity": quantity,
-                "applied_rate": unit_rate,
-                "subtotal": total_amount,
-            },
-            doc_id=item_id,
-        )
-
-        if initial_payment > 0:
-            pay_id = f"PAY-{uuid.uuid4().hex[:6].upper()}"
-            store.insert(
-                "payments",
-                {
-                    "payment_id": pay_id,
-                    "order_id": order_id,
-                    "received_by_user_id": user["id"],
-                    "received_by_name": user["full_name"],
-                    "amount": round(initial_payment, 2),
-                    "method": payment_method,
-                    "paid_at": now_iso,
-                },
-                doc_id=pay_id,
-            )
-
-        flash(f"Order {tracking_code} created successfully!", "success")
-        return redirect(url_for("order_detail", order_id=order_record["id"]))
-
-    return render_template("order_new.html", customers=customers, services=services)
 
 
 @app.route("/orders/<order_id>")
@@ -647,6 +503,344 @@ def services_manage():
 
     services = store.get_all("service_types")
     return render_template("services.html", services=services)
+
+
+
+
+# ---------------- SRS EXPANSION: INVENTORY, REPORTS & CUSTOMER LOOKUP ----------------
+import csv
+import io
+from datetime import datetime, timedelta
+from flask import Response, make_response
+
+def _ensure_consumables_seeded():
+    rows = db.query_all("SELECT COUNT(*) AS cnt FROM consumable_item")
+    if rows and (rows[0]["cnt"] or 0) == 0:
+        defaults = [
+            ("Liquid Detergent", "liters", 20.0, 5.0),
+            ("Fabric Softener", "liters", 15.0, 4.0),
+            ("Stain Remover", "bottles", 8.0, 2.0),
+            ("Garment Hangers", "pieces", 100.0, 25.0),
+            ("Packaging Bags", "pieces", 120.0, 30.0),
+        ]
+        for name, unit, qty, reorder in defaults:
+            db.execute(
+                """
+                INSERT INTO consumable_item (item_name, unit, stock_qty, reorder_level, updated_at)
+                VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
+                """,
+                (name, unit, qty, reorder),
+            )
+
+@app.route("/inventory", methods=["GET", "POST"])
+@login_required
+def inventory_manage():
+    _ensure_consumables_seeded()
+    user = get_current_user()
+    role_lower = (user.get("role") or "").strip().lower()
+    is_manager = role_lower in ("manager", "shop manager / owner", "shop manager")
+
+    if request.method == "POST":
+        action = request.form.get("action", "adjust").strip()
+        if action == "add_item":
+            if not is_manager:
+                flash("Only a Shop Manager can add new consumable items.", "error")
+                return redirect(url_for("inventory_manage"))
+            name = request.form.get("item_name", "").strip()
+            unit = request.form.get("unit", "").strip()
+            try:
+                qty = float(request.form.get("stock_qty", 0))
+                reorder = float(request.form.get("reorder_level", 0))
+            except ValueError:
+                flash("Stock quantity and reorder level must be valid numbers.", "error")
+                return redirect(url_for("inventory_manage"))
+            if not name or not unit or qty < 0 or reorder < 0:
+                flash("Enter a valid item name, unit, and non-negative quantities.", "error")
+                return redirect(url_for("inventory_manage"))
+            db.execute(
+                """
+                INSERT INTO consumable_item (item_name, unit, stock_qty, reorder_level, updated_at)
+                VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
+                """,
+                (name, unit, qty, reorder),
+            )
+            flash(f"Added consumable item '{name}'.", "success")
+            return redirect(url_for("inventory_manage"))
+
+        try:
+            item_id = int(request.form.get("item_id", 0))
+            delta = float(request.form.get("delta_qty", 0))
+        except ValueError:
+            flash("Enter a valid numeric quantity.", "error")
+            return redirect(url_for("inventory_manage"))
+
+        if delta <= 0:
+            flash("Quantity must be greater than zero.", "error")
+            return redirect(url_for("inventory_manage"))
+
+        item = db.query_one("SELECT * FROM consumable_item WHERE item_id = %s", (item_id,))
+        if not item:
+            flash("Consumable item not found.", "error")
+            return redirect(url_for("inventory_manage"))
+
+        current_qty = float(item["stock_qty"] or 0)
+        if action == "restock":
+            new_qty = current_qty + delta
+            msg = f"Restocked +{delta:.2f} {item['unit']} of {item['item_name']}."
+        elif action == "usage":
+            if delta > current_qty:
+                flash(f"Cannot deduct {delta:.2f} {item['unit']}; only {current_qty:.2f} available.", "error")
+                return redirect(url_for("inventory_manage"))
+            new_qty = current_qty - delta
+            msg = f"Logged usage -{delta:.2f} {item['unit']} of {item['item_name']}."
+        else:
+            flash("Invalid inventory action.", "error")
+            return redirect(url_for("inventory_manage"))
+
+        db.execute(
+            "UPDATE consumable_item SET stock_qty = %s, updated_at = CURRENT_TIMESTAMP WHERE item_id = %s",
+            (new_qty, item_id),
+        )
+        flash(msg, "success")
+        return redirect(url_for("inventory_manage"))
+
+    items = db.query_all("SELECT * FROM consumable_item ORDER BY item_name ASC")
+    for it in items:
+        it["is_low"] = float(it["stock_qty"] or 0) <= float(it["reorder_level"] or 0)
+
+    return render_template("inventory.html", items=items, is_manager=is_manager)
+
+def _build_report_rows(period, start_str, end_str):
+    today = datetime.now().date()
+    try:
+        start_date = datetime.strptime(start_str, "%Y-%m-%d").date() if start_str else (today - timedelta(days=100))
+        end_date = datetime.strptime(end_str, "%Y-%m-%d").date() if end_str else today
+    except ValueError:
+        start_date = today - timedelta(days=100)
+        end_date = today
+
+    if start_date > end_date:
+        start_date, end_date = end_date, start_date
+
+    if period not in ("daily", "weekly", "monthly"):
+        period = "daily"
+
+    trunc_unit = {"daily": "day", "weekly": "week", "monthly": "month"}[period]
+
+    orders = db.query_all(
+        """
+        SELECT received_at, status, total_amount, amount_paid, balance_due
+        FROM laundry_order
+        WHERE DATE(received_at) BETWEEN %s AND %s
+        ORDER BY received_at ASC
+        """,
+        (start_date, end_date),
+    )
+
+    buckets = {}
+    for o in orders:
+        dt = o["received_at"]
+        if isinstance(dt, str):
+            dt = datetime.fromisoformat(dt)
+        d = dt.date()
+        if trunc_unit == "day":
+            key = d.isoformat()
+        elif trunc_unit == "week":
+            week_start = d - timedelta(days=d.weekday())
+            key = f"Week of {week_start.isoformat()}"
+        else:
+            key = d.strftime("%Y-%m")
+
+        if key not in buckets:
+            buckets[key] = {
+                "period_label": key,
+                "orders_logged": 0,
+                "completed_orders": 0,
+                "payments_collected": 0.0,
+                "unpaid_balance": 0.0,
+            }
+        b = buckets[key]
+        b["orders_logged"] += 1
+        if (o.get("status") or "").strip().lower() == "claimed":
+            b["completed_orders"] += 1
+        b["payments_collected"] += float(o.get("amount_paid") or 0)
+        b["unpaid_balance"] += float(o.get("balance_due") or 0)
+
+    rows = [buckets[k] for k in sorted(buckets.keys())]
+    totals = {
+        "orders_logged": sum(r["orders_logged"] for r in rows),
+        "completed_orders": sum(r["completed_orders"] for r in rows),
+        "payments_collected": sum(r["payments_collected"] for r in rows),
+        "unpaid_balance": sum(r["unpaid_balance"] for r in rows),
+    }
+    return period, start_date.isoformat(), end_date.isoformat(), rows, totals
+
+@app.route("/reports")
+@login_required
+@manager_required
+def reports_view():
+    period = request.args.get("period", "daily").strip().lower()
+    start_str = request.args.get("start_date", "").strip()
+    end_str = request.args.get("end_date", "").strip()
+    period, start_date, end_date, rows, totals = _build_report_rows(period, start_str, end_str)
+    return render_template(
+        "reports.html",
+        period=period,
+        start_date=start_date,
+        end_date=end_date,
+        rows=rows,
+        totals=totals,
+    )
+
+@app.route("/reports/csv")
+@login_required
+@manager_required
+def reports_csv():
+    period = request.args.get("period", "daily").strip().lower()
+    start_str = request.args.get("start_date", "").strip()
+    end_str = request.args.get("end_date", "").strip()
+    period, start_date, end_date, rows, totals = _build_report_rows(period, start_str, end_str)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Period", "Orders Logged", "Completed (Claimed) Orders", "Payments Collected (PHP)", "Unpaid Balance (PHP)"])
+    for r in rows:
+        writer.writerow([
+            r["period_label"],
+            r["orders_logged"],
+            r["completed_orders"],
+            f"{r['payments_collected']:.2f}",
+            f"{r['unpaid_balance']:.2f}",
+        ])
+    writer.writerow([
+        "TOTAL",
+        totals["orders_logged"],
+        totals["completed_orders"],
+        f"{totals['payments_collected']:.2f}",
+        f"{totals['unpaid_balance']:.2f}",
+    ])
+
+    resp = make_response(buf.getvalue())
+    resp.headers["Content-Type"] = "text/csv; charset=utf-8"
+    resp.headers["Content-Disposition"] = f"attachment; filename=lsms-{period}-report-{start_date}-to-{end_date}.csv"
+    return resp
+
+@app.route("/lookup", methods=["GET", "POST"])
+def order_lookup():
+    result = None
+    tracking_code = ""
+    phone_number = ""
+    if request.method == "POST":
+        tracking_code = request.form.get("tracking_code", "").strip().upper()
+        phone_number = request.form.get("phone_number", "").strip()
+        if not tracking_code or not phone_number:
+            flash("Please enter both your tracking code and registered phone number.", "error")
+        else:
+            result = db.query_one(
+                """
+                SELECT o.tracking_code, o.status, o.total_amount, o.amount_paid, o.balance_due,
+                       o.due_at, o.received_at, o.claimed_at, c.full_name AS customer_name
+                FROM laundry_order o
+                JOIN customer c ON o.customer_id = c.customer_id
+                WHERE UPPER(o.tracking_code) = %s AND c.phone_number = %s
+                """,
+                (tracking_code, phone_number),
+            )
+            if not result:
+                flash("No order found matching that tracking code and phone number.", "error")
+
+    return render_template(
+        "lookup.html",
+        result=result,
+        tracking_code=tracking_code,
+        phone_number=phone_number,
+    )
+
+@app.route("/orders/new", methods=["GET", "POST"])
+@login_required
+def order_create():
+    user = get_current_user()
+    customers = db.query_all("SELECT * FROM customer ORDER BY customer_id DESC")
+    services = db.query_all("SELECT * FROM service_type WHERE is_active = TRUE ORDER BY service_id ASC")
+
+    if request.method == "POST":
+        customer_mode = request.form.get("customer_mode", "existing").strip()
+        customer_id_raw = request.form.get("customer_id", "").strip()
+        new_name = request.form.get("new_customer_name", "").strip()
+        new_phone = request.form.get("new_customer_phone", "").strip()
+        new_notes = request.form.get("new_customer_notes", "").strip()
+
+        if customer_mode == "new" or not customer_id_raw:
+            if not new_name or not new_phone:
+                flash("Please enter a customer name and contact number.", "error")
+                return render_template("order_new.html", customers=customers, services=services)
+            cust = db.query_one(
+                "INSERT INTO customer (full_name, phone_number, address_notes) VALUES (%s, %s, %s) RETURNING *",
+                (new_name, new_phone, new_notes),
+            )
+            customer_id = int(cust["customer_id"])
+        else:
+            customer_id = int(customer_id_raw)
+
+        service_id = int(request.form.get("service_id"))
+        svc = db.query_one("SELECT * FROM service_type WHERE service_id = %s", (service_id,))
+        if not svc:
+            flash("Selected service was not found.", "error")
+            return render_template("order_new.html", customers=customers, services=services)
+
+        try:
+            qty = float(request.form.get("quantity", "0") or 0)
+            initial_payment = float(request.form.get("initial_payment", "0") or 0)
+        except ValueError:
+            flash("Enter valid numbers for quantity and payment.", "error")
+            return render_template("order_new.html", customers=customers, services=services)
+
+        min_qty = float(svc.get("min_quantity") or 0)
+        if qty <= 0 or qty < min_qty:
+            flash(f"Minimum quantity for {svc['service_name']} is {min_qty} {svc['pricing_unit']}.", "error")
+            return render_template("order_new.html", customers=customers, services=services)
+
+        rate = float(svc.get("unit_rate") or 0)
+        total_amount = round(qty * rate, 2)
+        if initial_payment < 0 or initial_payment > total_amount:
+            flash("Initial payment must be between 0.00 and the total amount.", "error")
+            return render_template("order_new.html", customers=customers, services=services)
+
+        balance_due = round(total_amount - initial_payment, 2)
+        method = request.form.get("payment_method", "Cash").strip() or "Cash"
+        special_notes = request.form.get("special_notes", "").strip()
+        tracking_code = f"LSMS-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
+        due_at = datetime.now() + timedelta(hours=int(svc.get("turnaround_hours") or 24))
+        uid = int(user.get("user_id") or user.get("id"))
+
+        created = db.query_one(
+            """
+            INSERT INTO laundry_order (
+                customer_id, created_by_user_id, tracking_code, status,
+                total_amount, amount_paid, balance_due, special_notes, due_at
+            )
+            VALUES (%s, %s, %s, 'Received', %s, %s, %s, %s, %s)
+            RETURNING *
+            """,
+            (customer_id, uid, tracking_code, total_amount, round(initial_payment, 2), balance_due, special_notes, due_at),
+        )
+        oid = int(created["order_id"])
+
+        db.execute(
+            "INSERT INTO order_item (order_id, service_id, quantity, applied_rate, subtotal) VALUES (%s, %s, %s, %s, %s)",
+            (oid, service_id, qty, rate, total_amount),
+        )
+
+        if initial_payment > 0:
+            db.execute(
+                "INSERT INTO payment (order_id, received_by_user_id, amount, method) VALUES (%s, %s, %s, %s)",
+                (oid, uid, round(initial_payment, 2), method),
+            )
+
+        flash(f"Order {tracking_code} created successfully.", "success")
+        return redirect(url_for("order_detail", order_id=oid))
+
+    return render_template("order_new.html", customers=customers, services=services)
 
 
 if __name__ == "__main__":

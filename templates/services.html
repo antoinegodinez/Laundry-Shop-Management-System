@@ -1,51 +1,74 @@
 {% extends "base.html" %}
-{% block title %}Services & Rates — LSMS{% endblock %}
+{% block title %}Service Rates — LSMS{% endblock %}
 {% block content %}
-<div class="card">
-  <h2 style="margin-top:0;">Laundry Services &amp; Pricing (Manager Only)</h2>
-  <form method="post" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end;">
-    <div>
-      <label>Service Name</label>
-      <input name="service_name" placeholder="e.g., Express Wash" required>
+<div class="page-head">
+  <div>
+    <h1>Service Rates</h1>
+    <p class="page-sub">Manage laundry services, unit pricing, and turnaround times</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">Add or Update Service</div>
+  <form method="post" action="{{ url_for('services_manage') }}" class="form-grid">
+    <div class="form-group">
+      <label for="service_name">Service Name</label>
+      <input id="service_name" name="service_name" placeholder="e.g., Wash-Dry-Fold" required>
     </div>
-    <div>
-      <label>Unit</label>
-      <select name="pricing_unit">
+    <div class="form-group">
+      <label for="pricing_unit">Unit</label>
+      <select id="pricing_unit" name="pricing_unit">
         <option value="kg">kg</option>
         <option value="piece">piece</option>
       </select>
     </div>
-    <div>
-      <label>Rate (PHP)</label>
-      <input name="unit_rate" type="number" step="0.01" min="1" required>
+    <div class="form-group">
+      <label for="unit_rate">Rate (PHP)</label>
+      <input id="unit_rate" name="unit_rate" type="number" step="0.01" min="0.01" required>
     </div>
-    <div>
-      <label>Min Qty</label>
-      <input name="min_quantity" type="number" step="0.1" min="0.1" value="1" required>
+    <div class="form-group">
+      <label for="min_quantity">Min Quantity</label>
+      <input id="min_quantity" name="min_quantity" type="number" step="0.1" min="0.1" value="1.0" required>
     </div>
-    <div>
-      <label>Hours</label>
-      <input name="turnaround_hours" type="number" min="1" value="24" required>
+    <div class="form-group">
+      <label for="turnaround_hours">Turnaround (Hours)</label>
+      <input id="turnaround_hours" name="turnaround_hours" type="number" min="1" value="24" required>
     </div>
-    <button type="submit">Add</button>
+    <div class="form-group" style="display:flex;align-items:flex-end;">
+      <button type="submit" class="btn btn-primary">Save Service</button>
+    </div>
   </form>
+</div>
 
-  <table>
-    <thead>
-      <tr><th>ID</th><th>Service</th><th>Unit</th><th>Rate</th><th>Min Qty</th><th>Turnaround</th></tr>
-    </thead>
-    <tbody>
-      {% for s in services %}
-      <tr>
-        <td>{{ s.service_id }}</td>
-        <td>{{ s.service_name }}</td>
-        <td>{{ s.pricing_unit }}</td>
-        <td>PHP {{ "%.2f"|format(s.unit_rate) }}</td>
-        <td>{{ s.min_quantity }}</td>
-        <td>{{ s.turnaround_hours }} hrs</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="panel">
+  <div class="panel-title">Configured Services</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Unit</th>
+          <th>Rate</th>
+          <th>Min Qty</th>
+          <th>Turnaround</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in services %}
+        <tr>
+          <td><strong>{{ s.service_name }}</strong></td>
+          <td>{{ s.pricing_unit }}</td>
+          <td>PHP {{ "%.2f"|format((s.unit_rate or 0)|float) }}</td>
+          <td>{{ s.min_quantity }}</td>
+          <td>{{ s.turnaround_hours }} hrs</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5">No services configured yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

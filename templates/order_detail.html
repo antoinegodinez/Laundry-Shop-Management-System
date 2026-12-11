@@ -1,104 +1,213 @@
 {% extends "base.html" %}
-{% block title %}Order {{ order.tracking_code }} — LSMS{% endblock %}
+{% block title %}Order {{ order.tracking_code or order.order_id }} — LSMS{% endblock %}
+
 {% block content %}
-<div class="card">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-    <div>
-      <h2 style="margin:0;">Claim Receipt &amp; Order: {{ order.tracking_code }}</h2>
-      <p style="margin:4px 0 0;color:#475569;">Customer: <strong>{{ order.customer_name }}</strong> ({{ order.customer_phone }})</p>
-    </div>
-    <div class="no-print">
-      <button type="button" class="btn-secondary" onclick="window.print()">Print Claim Receipt</button>
-    </div>
+{% set oid = (order.order_id or order.id) %}
+{% set stages = ["Received", "Washing", "Drying", "Folding/Pressing", "Ready for Pickup", "Claimed"] %}
+{% set bal = (order.balance_due or 0)|float %}
+
+<div class="page-head">
+  <div>
+    <h1 style="margin:0;">Order {{ order.tracking_code or ('#' ~ oid) }}</h1>
+    <p class="page-sub" style="margin:4px 0 0;">
+      Current Stage: <strong>{{ order.status or 'Received' }}</strong>
+      {% if order.customer_name %} &bull; Customer: <strong>{{ order.customer_name }}</strong>{% endif %}
+      {% if order.customer_phone %} &bull; {{ order.customer_phone }}{% endif %}
+    </p>
   </div>
-
-  <hr style="border:none;border-top:1px solid #e2e8f0;margin:14px 0;">
-  <p>
-    <strong>Current Stage:</strong> <span class="badge badge-info">{{ order.status }}</span> &middot;
-    <strong>Received:</strong> {{ order.received_at }} &middot;
-    <strong>Estimated Pickup:</strong> {{ order.due_at }}
-  </p>
-  <p><strong>Special Garment Notes:</strong> {{ order.special_notes or 'None' }}</p>
-
-  <table>
-    <thead>
-      <tr><th>Service</th><th>Quantity</th><th>Unit Rate</th><th>Subtotal</th></tr>
-    </thead>
-    <tbody>
-      {% for it in items %}
-      <tr>
-        <td>{{ it.service_name }}</td>
-        <td>{{ it.quantity }} {{ it.pricing_unit }}</td>
-        <td>PHP {{ "%.2f"|format(it.applied_rate) }}</td>
-        <td>PHP {{ "%.2f"|format(it.subtotal) }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <div style="margin-top:14px;text-align:right;">
-    <div><strong>Total Amount:</strong> PHP {{ "%.2f"|format(order.total_amount) }}</div>
-    <div><strong>Amount Paid:</strong> PHP {{ "%.2f"|format(order.amount_paid) }}</div>
-    <div style="font-size:1.1rem;color:{% if order.balance_due > 0 %}#b91c1c{% else %}#166534{% endif %};">
-      <strong>Balance Due: PHP {{ "%.2f"|format(order.balance_due) }}</strong>
-    </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
+    <button type="button" id="print-claim-slip-btn" class="btn btn-primary" onclick="printClaimSlipNow()">Print Claim Slip</button>
+    <a class="btn btn-outline" href="{{ url_for('orders_list') }}">Back to Orders</a>
   </div>
 </div>
 
-{% if order.balance_due > 0 %}
-<div class="card no-print">
-  <h3 style="margin-top:0;">Record Payment</h3>
-  <form method="post" action="{{ url_for('order_pay', order_id=order.id) }}" style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;">
-    <div>
-      <label for="amount">Amount (PHP)</label>
-      <input id="amount" name="amount" type="number" step="0.01" min="0.01" max="{{ order.balance_due }}" value="{{ '%.2f'|format(order.balance_due) }}" required>
-    </div>
-    <div>
-      <label for="method">Method</label>
-      <select id="method" name="method">
-        <option value="Cash">Cash</option>
-        <option value="E-Wallet/Bank Transfer">E-Wallet/Bank Transfer</option>
-      </select>
-    </div>
-    <button type="submit">Record Payment</button>
-  </form>
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Amount</div>
+    <div class="stat-val">PHP {{ "%.2f"|format((order.total_amount or 0)|float) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Amount Paid</div>
+    <div class="stat-val">PHP {{ "%.2f"|format((order.amount_paid or 0)|float) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Balance Due</div>
+    <div class="stat-val">PHP {{ "%.2f"|format(bal) }}</div>
+  </div>
 </div>
-{% endif %}
 
-{% if next_stage %}
-<div class="card no-print">
-  <h3 style="margin-top:0;">Update Workflow Stage</h3>
-  <form method="post" action="{{ url_for('order_advance', order_id=order.id) }}">
-    {% if next_stage == 'Claimed' and order.balance_due > 0 and current_user.role == 'Shop Manager / Owner' %}
-    <label for="override_note">Manager Override Note (required to release with unpaid balance)</label>
-    <input id="override_note" name="override_note" placeholder="Reason for releasing with unpaid balance">
+<div class="panel no-print">
+  <div class="panel-title">Workflow Progress &amp; Stage Controls</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+    {% for st in stages %}
+      <span class="badge {% if order.status == st %}badge-ok{% else %}badge-muted{% endif %}">{{ loop.index }}. {{ st }}</span>
+    {% endfor %}
+  </div>
+
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+    {% if (order.status or '') != 'Claimed' %}
+    <form method="POST" action="{{ url_for('order_advance', order_id=oid) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      {% if (order.status or '') == 'Ready for Pickup' and bal > 0 %}
+      <input type="text" name="override_note" placeholder="Manager override note (if balance > 0)" style="min-width:240px;" />
+      {% endif %}
+      <button type="submit" class="btn btn-primary">Advance Next Stage</button>
+    </form>
     {% endif %}
-    <div style="margin-top:10px;">
-      <button type="submit">Advance Stage to "{{ next_stage }}"</button>
-    </div>
-  </form>
+
+    {% set urole = (current_user.role if current_user is defined and current_user else session.get('role', '')) %}
+    {% if urole|lower == 'manager' and (order.status or '') == 'Received' %}
+    <form method="POST" action="{{ url_for('order_delete', order_id=oid) }}" onsubmit="return confirm('Delete this Received order?');">
+      <button type="submit" class="btn btn-outline btn-sm">Delete Order</button>
+    </form>
+    {% endif %}
+  </div>
 </div>
-{% endif %}
 
-<div class="card">
-  <h3 style="margin-top:0;">Payment History &amp; Stage Audit Trail</h3>
-  <ul>
-    {% for p in payments %}
-    <li>Payment {{ p.payment_id }}: PHP {{ "%.2f"|format(p.amount) }} ({{ p.method }}) — received by {{ p.received_by_name }} at {{ p.paid_at }}</li>
-    {% else %}
-    <li>No payments recorded yet.</li>
-    {% endfor %}
-  </ul>
-  <ul>
-    {% for log in order.stage_logs %}
-    <li>Stage <strong>{{ log.stage }}</strong> — updated by {{ log.by }} at {{ log.at }} {% if log.note %}({{ log.note }}){% endif %}</li>
-    {% endfor %}
-  </ul>
+<div class="panel">
+  <div class="panel-title">Order &amp; Drop-Off Information</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 24px;">
+    <div><strong>Customer:</strong> {{ order.customer_name or ('Customer #' ~ (order.customer_id or '—')) }}</div>
+    <div><strong>Contact Number:</strong> {{ order.customer_phone or '—' }}</div>
+    <div><strong>Estimated Pickup:</strong> {{ (order.due_at|string)[:16] if order.due_at else '—' }}</div>
+    <div><strong>Received At:</strong> {{ (order.received_at|string)[:16] if order.received_at else '—' }}</div>
+    <div><strong>Claimed At:</strong> {{ (order.claimed_at|string)[:16] if order.claimed_at else 'Not yet claimed' }}</div>
+    <div><strong>Special Instructions:</strong> {{ order.special_notes or 'None' }}</div>
+  </div>
+</div>
 
-  {% if current_user.role == 'Shop Manager / Owner' and order.status == 'Received' %}
-  <form class="no-print" method="post" action="{{ url_for('order_delete', order_id=order.id) }}" onsubmit="return confirm('Delete this unstarted Received order?');">
-    <button type="submit" class="btn-danger">Cancel &amp; Delete Order</button>
-  </form>
+<div class="panel">
+  <div class="panel-title">Itemized Services</div>
+  {% if items %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Quantity</th>
+          <th>Unit Rate</th>
+          <th>Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td>{{ it.service_name or ('Service #' ~ (it.service_id or '—')) }}</td>
+          <td>{{ it.quantity }} {{ it.pricing_unit or '' }}</td>
+          <td>PHP {{ "%.2f"|format((it.applied_rate or 0)|float) }}</td>
+          <td>PHP {{ "%.2f"|format((it.subtotal or 0)|float) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="page-sub">No itemized service rows recorded for this order.</p>
   {% endif %}
 </div>
+
+<div class="panel no-print">
+  <div class="panel-title">Payments &amp; Billing</div>
+  {% if bal > 0 %}
+  <form method="POST" action="{{ url_for('order_pay', order_id=oid) }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+    <input type="number" name="amount" step="0.01" min="0.01" max="{{ bal }}" value="{{ "%.2f"|format(bal) }}" style="max-width:150px;" required />
+    <select name="method" style="max-width:210px;">
+      <option value="Cash">Cash</option>
+      <option value="E-Wallet/Bank Transfer">E-Wallet/Bank Transfer</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Record Payment</button>
+  </form>
+  {% else %}
+  <p class="page-sub" style="margin-bottom:12px;"><strong>Payment Status:</strong> Paid in Full (Balance Due: PHP 0.00)</p>
+  {% endif %}
+
+  {% if payments %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date / Time</th>
+          <th>Method</th>
+          <th>Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+        <tr>
+          <td>{{ (p.paid_at|string)[:16] if p.paid_at else '—' }}</td>
+          <td>{{ p.method or 'Cash' }}</td>
+          <td>PHP {{ "%.2f"|format((p.amount or 0)|float) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<div id="claim-receipt-print" class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px;">
+    <div>
+      <h3 style="margin:0;">Laundry Claim Slip / Receipt</h3>
+      <small class="page-sub">Issued at Drop-Off &bull; Present Upon Pickup</small>
+    </div>
+    <div><strong>{{ order.tracking_code or ('#' ~ oid) }}</strong></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px;margin-bottom:12px;">
+    <div><strong>Customer:</strong> {{ order.customer_name or ('Customer #' ~ (order.customer_id or '—')) }}</div>
+    <div><strong>Status:</strong> {{ order.status or 'Received' }}</div>
+    <div><strong>Estimated Pickup:</strong> {{ (order.due_at|string)[:16] if order.due_at else '—' }}</div>
+    <div><strong>Payment Status:</strong> {% if bal > 0 %}Balance Due at Pickup{% else %}Paid in Full{% endif %}</div>
+    <div><strong>Total Amount:</strong> PHP {{ "%.2f"|format((order.total_amount or 0)|float) }}</div>
+    <div><strong>Amount Paid:</strong> PHP {{ "%.2f"|format((order.amount_paid or 0)|float) }}</div>
+    <div><strong>Balance Due:</strong> PHP {{ "%.2f"|format(bal) }}</div>
+  </div>
+
+  {% if items %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Qty</th>
+          <th>Rate</th>
+          <th>Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td>{{ it.service_name or ('Service #' ~ (it.service_id or '—')) }}</td>
+          <td>{{ it.quantity }}</td>
+          <td>PHP {{ "%.2f"|format((it.applied_rate or 0)|float) }}</td>
+          <td>PHP {{ "%.2f"|format((it.subtotal or 0)|float) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+function printClaimSlipNow() {
+  var slip = document.getElementById("claim-receipt-print");
+  var oldHost = document.getElementById("claim-slip-print-host");
+  if (oldHost) oldHost.remove();
+  if (!slip) {
+    window.print();
+    return false;
+  }
+  var host = document.createElement("div");
+  host.id = "claim-slip-print-host";
+  host.appendChild(slip.cloneNode(true));
+  document.body.appendChild(host);
+  window.print();
+  setTimeout(function () {
+    var cur = document.getElementById("claim-slip-print-host");
+    if (cur) cur.remove();
+  }, 500);
+  return false;
+}
+</script>
 {% endblock %}

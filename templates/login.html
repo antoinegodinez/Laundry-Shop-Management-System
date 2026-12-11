@@ -1,24 +1,45 @@
-{% extends "base.html" %}
-{% block title %}Login — LSMS{% endblock %}
-{% block content %}
-<div class="card auth-box">
-  <h2>Laundry Shop Management System</h2>
-  <p style="color:#475569;font-size:0.92rem;">Sign in with your staff or manager account.</p>
-  <form method="post">
-    <label for="username">Username</label>
-    <input id="username" name="username" required autocomplete="username">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" required autocomplete="current-password">
-    <div style="margin-top:16px;">
-      <button type="submit" style="width:100%;">Log In</button>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — LSMS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="auth-box">
+    <div class="card">
+      <h2 style="margin-top:0;">Laundry Shop Management System</h2>
+      <p class="muted">Sign in with your staff or manager account to continue.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'error' if category in ('error', 'danger') else 'success' }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('login') }}">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required />
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+
+        <button type="submit">Log In</button>
+      </form>
+
+      <div class="test-box">
+        <strong>Demo Accounts:</strong><br />
+        Manager: <code>manager1</code> / <code>Manager@123</code><br />
+        Attendant: <code>attendant1</code> / <code>Attendant@123</code>
+      </div>
+
+      <div style="margin-top:14px;text-align:center;">
+        <a href="{{ url_for('order_lookup') }}">Customer Order Status Lookup</a>
+      </div>
     </div>
-  </form>
-  <p style="margin-top:14px;font-size:0.9rem;">Need an account? <a href="{{ url_for('register') }}">Register here</a></p>
-  <hr style="border:none;border-top:1px solid #e2e8f0;margin:14px 0;">
-  <div style="font-size:0.83rem;color:#64748b;">
-    <strong>Test Accounts:</strong><br>
-    Manager: <code>manager1</code> / <code>Manager@123</code><br>
-    Attendant: <code>attendant1</code> / <code>Attendant@123</code>
   </div>
-</div>
-{% endblock %}
+</body>
+</html>
