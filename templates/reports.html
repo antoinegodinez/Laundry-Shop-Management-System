@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Summary Reports — LSMS{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Summary Reports</h1>
+    <p class="page-sub">Daily, weekly, and monthly order and payment summary for a chosen date range</p>
+  </div>
+  <a class="btn btn-outline" href="{{ url_for('reports_csv', period=period, start_date=start_date, end_date=end_date) }}">Export CSV</a>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('reports_view') }}" class="form-grid">
+    <div class="form-group">
+      <label for="period">Summary Period</label>
+      <select id="period" name="period">
+        <option value="daily" {% if period == 'daily' %}selected{% endif %}>Daily</option>
+        <option value="weekly" {% if period == 'weekly' %}selected{% endif %}>Weekly</option>
+        <option value="monthly" {% if period == 'monthly' %}selected{% endif %}>Monthly</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="start_date">From Date</label>
+      <input id="start_date" name="start_date" type="date" value="{{ start_date }}">
+    </div>
+    <div class="form-group">
+      <label for="end_date">To Date</label>
+      <input id="end_date" name="end_date" type="date" value="{{ end_date }}">
+    </div>
+    <div class="form-group" style="display:flex;align-items:flex-end;">
+      <button type="submit" class="btn btn-primary">Generate Report</button>
+    </div>
+  </form>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Orders Logged</div>
+    <div class="stat-val">{{ totals.orders_logged }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Completed (Claimed)</div>
+    <div class="stat-val">{{ totals.completed_orders }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Payments Collected</div>
+    <div class="stat-val">PHP {{ "%.2f"|format(totals.payments_collected|float) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Unpaid Balances</div>
+    <div class="stat-val">PHP {{ "%.2f"|format(totals.unpaid_balance|float) }}</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">{{ period|capitalize }} Breakdown ({{ start_date }} to {{ end_date }})</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Period</th>
+          <th>Orders Logged</th>
+          <th>Completed (Claimed)</th>
+          <th>Payments Collected</th>
+          <th>Unpaid Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.period_label }}</strong></td>
+          <td>{{ r.orders_logged }}</td>
+          <td>{{ r.completed_orders }}</td>
+          <td>PHP {{ "%.2f"|format(r.payments_collected|float) }}</td>
+          <td>PHP {{ "%.2f"|format(r.unpaid_balance|float) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">No order records found in this date range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

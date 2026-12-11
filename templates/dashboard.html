@@ -1,60 +1,88 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — LSMS{% endblock %}
 {% block content %}
-<div class="card">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-    <div>
-      <h2 style="margin:0;">{{ user.role }} Dashboard</h2>
-      <p style="margin:4px 0 0;color:#475569;">Signed in as <strong>{{ user.full_name }}</strong> (@{{ user.username }}) &middot; Storage: <code>{{ storage_mode }}</code></p>
-    </div>
-    <div>
-      <a class="btn" href="{{ url_for('order_create') }}">+ New Laundry Order</a>
-    </div>
+{% set urole = (current_user.role if current_user is defined and current_user else session.get('role', '')) %}
+{% set is_mgr = (urole|lower == 'manager') %}
+
+<div class="page-head">
+  <div>
+    <h1>{{ 'Manager Overview' if is_mgr else 'Counter Dashboard' }}</h1>
+    <p class="page-sub">
+      {% if is_mgr %}
+        Monitor orders, balances, and laundry service rates
+      {% else %}
+        Log drop-offs, update laundry stages, and settle payments
+      {% endif %}
+    </p>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    {% if urole|lower != 'manager' %}<a class="btn btn-primary" href="{{ url_for('order_create') }}">+ New Order</a>{% endif %}
+    <a class="btn btn-outline" href="{{ url_for('orders_list') }}">All Orders</a>
+    {% if is_mgr %}
+      <a class="btn btn-outline" href="{{ url_for('services_manage') }}">Service Rates</a>
+    {% endif %}
   </div>
 </div>
 
-<div class="grid">
-  <div class="card"><div>Active Orders</div><div class="stat-num">{{ active_count }}</div></div>
-  <div class="card"><div>Ready for Pickup</div><div class="stat-num">{{ ready_count }}</div></div>
-  <div class="card"><div>Unpaid Balances</div><div class="stat-num">PHP {{ "%.2f"|format(unpaid_balance) }}</div></div>
-  {% if user.role == 'Shop Manager / Owner' %}
-  <div class="card"><div>Total Collected Revenue</div><div class="stat-num">PHP {{ "%.2f"|format(collected_revenue) }}</div></div>
-  {% endif %}
+{% if orders is defined %}
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Orders</div>
+    <div class="stat-val">{{ orders|length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Ready for Pickup</div>
+    <div class="stat-val">{{ orders|selectattr('status', 'equalto', 'Ready for Pickup')|list|length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Claimed</div>
+    <div class="stat-val">{{ orders|selectattr('status', 'equalto', 'Claimed')|list|length }}</div>
+  </div>
 </div>
 
-{% if user.role == 'Shop Manager / Owner' %}
-<div class="card">
-  <h3 style="margin-top:0;">Manager Oversight</h3>
-  <p>Active Services Configured: <strong>{{ services_count }}</strong> | Registered Staff Accounts: <strong>{{ staff_count }}</strong> | Low-Stock Consumables: <strong>{{ low_stock_items|length }}</strong></p>
-  <a class="btn btn-secondary" href="{{ url_for('services_manage') }}">Manage Services &amp; Rates</a>
+<div class="panel">
+  <div class="panel-title">Recent Orders</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tracking Code</th>
+          <th>Status</th>
+          <th>Total</th>
+          <th>Balance Due</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders[:8] %}
+        <tr>
+          <td><strong>{{ o.tracking_code or ('#' ~ (o.order_id or o.id)) }}</strong></td>
+          <td>
+          {% set s = (o.status or 'Received')|lower %}
+          <span class="pill" style="
+            {% if s == 'received' %}background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;
+            {% elif s == 'washing' %}background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;
+            {% elif s == 'drying' %}background:#fef3c7;color:#b45309;border:1px solid #fcd34d;
+            {% elif 'folding' in s or 'pressing' in s %}background:#f3e8ff;color:#7e22ce;border:1px solid #d8b4fe;
+            {% elif s == 'ready for pickup' %}background:#dcfce7;color:#15803d;border:1px solid #86efac;
+            {% elif s == 'claimed' %}background:#e2e8f0;color:#1e293b;border:1px solid #cbd5e1;
+            {% else %}background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;{% endif %}
+          ">{{ o.status or 'Received' }}</span>
+        </td>
+          <td>PHP {{ "%.2f"|format((o.total_amount or 0)|float) }}</td>
+          <td>PHP {{ "%.2f"|format((o.balance_due or 0)|float) }}</td>
+          <td>
+            <a class="btn btn-outline btn-sm" href="{{ url_for('order_detail', order_id=(o.order_id or o.id)) }}">Open</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5">No orders recorded yet. Click <strong>+ New Order</strong> to start.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endif %}
-
-<div class="card">
-  <h3 style="margin-top:0;">Recent Laundry Orders</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Tracking Code</th>
-        <th>Customer</th>
-        <th>Status</th>
-        <th>Total</th>
-        <th>Balance Due</th>
-        <th>Action</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for o in orders[:8] %}
-      <tr>
-        <td><strong>{{ o.tracking_code }}</strong></td>
-        <td>{{ o.customer_name }}<br><small style="color:#64748b;">{{ o.customer_phone }}</small></td>
-        <td><span class="badge badge-info">{{ o.status }}</span></td>
-        <td>PHP {{ "%.2f"|format(o.total_amount) }}</td>
-        <td>PHP {{ "%.2f"|format(o.balance_due) }}</td>
-        <td><a class="btn" style="padding:5px 10px;" href="{{ url_for('order_detail', order_id=o.id) }}">Open</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
 {% endblock %}

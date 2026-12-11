@@ -1,65 +1,120 @@
 {% extends "base.html" %}
 {% block title %}New Laundry Order — LSMS{% endblock %}
 {% block content %}
-<div class="card" style="max-width:680px;">
-  <h2 style="margin-top:0;">Create Laundry Order</h2>
-  <form method="post">
-    <label for="customer_mode">Customer Selection</label>
-    <select id="customer_mode" name="customer_mode" onchange="toggleCust(this.value)">
-      <option value="existing">Select Existing Customer</option>
-      <option value="new">Register New Customer</option>
-    </select>
+<div class="card" style="max-width: 660px; margin: 0 auto;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+    <div>
+      <h2 style="margin:0;">New Laundry Order</h2>
+      <p class="muted" style="margin:4px 0 0;">Pay-first-in-full drop-off: total is calculated automatically and paid in full upon submission.</p>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('orders_list') }}">Back to Orders</a>
+  </div>
 
-    <div id="existing_cust_box">
+  <form method="post" action="{{ url_for('order_create') }}">
+    <div class="form-group">
+      <label for="customer_mode">Customer</label>
+      <select id="customer_mode" name="customer_mode" onchange="toggleCustomerMode()">
+        <option value="existing" selected>Select Existing Customer</option>
+        <option value="new">+ Add New Customer</option>
+      </select>
+    </div>
+
+    <div id="existing_cust_box" class="form-group">
       <label for="customer_id">Existing Customer</label>
       <select id="customer_id" name="customer_id">
         {% for c in customers %}
-        <option value="{{ c.id }}">{{ c.full_name }} ({{ c.phone_number }})</option>
+          {% set cid = c.id if c.id is defined else c.customer_id %}
+          <option value="{{ cid }}">{{ c.full_name }} ({{ c.phone_number }})</option>
         {% endfor %}
       </select>
     </div>
 
-    <div id="new_cust_box" style="display:none;background:#f8fafc;padding:12px;border-radius:8px;margin-top:10px;">
-      <label for="new_customer_name">New Customer Full Name</label>
-      <input id="new_customer_name" name="new_customer_name">
-      <label for="new_customer_phone">Contact Number</label>
-      <input id="new_customer_phone" name="new_customer_phone" placeholder="09XXXXXXXXX">
-      <label for="new_customer_notes">Address / Default Care Notes (optional)</label>
-      <input id="new_customer_notes" name="new_customer_notes">
+    <div id="new_cust_box" style="display:none; background:#f8fafc; border:1px solid #e2e8f0; padding:14px; border-radius:8px; margin-bottom:14px;">
+      <div class="form-group">
+        <label for="new_customer_name">Customer Full Name</label>
+        <input id="new_customer_name" name="new_customer_name" placeholder="e.g., Juan Dela Cruz">
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="new_customer_phone">Mobile Number</label>
+        <input id="new_customer_phone" name="new_customer_phone" placeholder="09XXXXXXXXX">
+      </div>
     </div>
 
-    <label for="service_id">Laundry Service</label>
-    <select id="service_id" name="service_id" required>
-      {% for s in services %}
-      <option value="{{ s.id }}">{{ s.service_name }} — PHP {{ "%.2f"|format(s.unit_rate) }}/{{ s.pricing_unit }} (min {{ s.min_quantity }})</option>
-      {% endfor %}
-    </select>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="service_id">Service</label>
+        <select id="service_id" name="service_id" required onchange="syncFullPayment()">
+          {% for s in services %}
+            {% set sid = s.id if s.id is defined else s.service_id %}
+            <option value="{{ sid }}" data-rate="{{ s.unit_rate }}">
+              {{ s.service_name }} — PHP {{ "%.2f"|format(s.unit_rate|float) }}/{{ s.pricing_unit }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
 
-    <label for="quantity">Weight (kg) or Item Count (pieces)</label>
-    <input id="quantity" name="quantity" type="number" step="0.1" min="0.1" value="3.0" required>
+      <div class="form-group">
+        <label for="quantity">Laundry Weight (kg)</label>
+        <input id="quantity" name="quantity" type="number" step="0.1" min="0.1" value="3.0" required oninput="syncFullPayment()">
+      </div>
+    </div>
 
-    <label for="initial_payment">Initial Payment at Drop-Off (PHP)</label>
-    <input id="initial_payment" name="initial_payment" type="number" step="0.01" min="0" value="0">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="initial_payment">Full Payment Collected (PHP)</label>
+        <input id="initial_payment" name="initial_payment" type="number" step="0.01" min="0" value="0.00" readonly style="background:#f1f5f9; font-weight:700;">
+      </div>
 
-    <label for="payment_method">Payment Method</label>
-    <select id="payment_method" name="payment_method">
-      <option value="Cash">Cash</option>
-      <option value="E-Wallet/Bank Transfer">E-Wallet/Bank Transfer</option>
-    </select>
+      <div class="form-group">
+        <label for="payment_method">Payment Method</label>
+        <select id="payment_method" name="payment_method">
+          <option value="Cash">Cash</option>
+          <option value="E-Wallet/Bank Transfer">E-Wallet / Bank Transfer</option>
+        </select>
+      </div>
+    </div>
 
-    <label for="special_notes">Special Garment Instructions</label>
-    <textarea id="special_notes" name="special_notes" rows="2"></textarea>
+    <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <div class="muted" style="font-size:0.8rem;">AUTO-COMPUTED TOTAL (FULL PAYMENT REQUIRED)</div>
+        <div id="total_display" style="font-size:1.25rem; font-weight:700; color:#166534;">PHP 0.00</div>
+      </div>
+      <div style="font-size:0.88rem; font-weight:600; color:#166534;">
+        Balance After Submission: PHP 0.00
+      </div>
+    </div>
 
-    <div style="margin-top:16px;">
-      <button type="submit">Log Order &amp; Generate Claim Slip</button>
+    <div class="form-group">
+      <label for="special_notes">Special Instructions (Optional)</label>
+      <textarea id="special_notes" name="special_notes" rows="2" placeholder="Optional garment notes"></textarea>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+      <button type="submit" class="btn btn-primary" style="flex:1; min-width:200px;">Confirm Full Payment &amp; Submit Order</button>
       <a class="btn btn-secondary" href="{{ url_for('orders_list') }}">Cancel</a>
     </div>
   </form>
 </div>
+
 <script>
-function toggleCust(val) {
-  document.getElementById('existing_cust_box').style.display = val === 'existing' ? 'block' : 'none';
-  document.getElementById('new_cust_box').style.display = val === 'new' ? 'block' : 'none';
-}
+  function toggleCustomerMode() {
+    const mode = document.getElementById("customer_mode").value;
+    document.getElementById("existing_cust_box").style.display = mode === "existing" ? "block" : "none";
+    document.getElementById("new_cust_box").style.display = mode === "new" ? "block" : "none";
+  }
+
+  function syncFullPayment() {
+    const sel = document.getElementById("service_id");
+    const opt = sel.options[sel.selectedIndex];
+    const rate = parseFloat(opt ? opt.dataset.rate : 0) || 0;
+    const kg = parseFloat(document.getElementById("quantity").value) || 0;
+    const total = Math.max(0, kg * rate);
+
+    document.getElementById("total_display").textContent = "PHP " + total.toFixed(2);
+    document.getElementById("initial_payment").value = total.toFixed(2);
+  }
+
+  toggleCustomerMode();
+  syncFullPayment();
 </script>
 {% endblock %}

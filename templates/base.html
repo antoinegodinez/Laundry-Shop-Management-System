@@ -1,38 +1,66 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}LSMS — Laundry Shop Management System{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}LSMS{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <style>
+    .role-banner { padding: 6px 24px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.03em; display: flex; justify-content: space-between; align-items: center; }
+    .role-banner-attendant { background: #e0f2fe; color: #0369a1; border-bottom: 1px solid #bae6fd; }
+    .role-banner-manager { background: #ede9fe; color: #5b21b6; border-bottom: 1px solid #ddd6fe; }
+    .role-tag { padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+    .role-tag-attendant { background: #0284c7; color: #fff; }
+    .role-tag-manager { background: #6d28d9; color: #fff; }
+    .nav-right { display: flex; align-items: center; gap: 12px; font-size: 0.88rem; }
+    .btn-sm { padding: 5px 10px; font-size: 0.82rem; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block; }
+    .btn-outline { border: 1px solid #94a3b8; color: #fff; background: transparent; }
+    .btn-outline:hover { background: rgba(255,255,255,0.12); }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .filter-bar input, .filter-bar select { width: auto; min-width: 180px; }
+  </style>
 </head>
+{% set urole = (current_user.role if current_user is defined and current_user and current_user.role else '') %}
+{% set is_manager = ('manager' in urole|lower) %}
 <body>
-  {% if current_user %}
-  <header class="topbar no-print">
+  {% if current_user is defined and current_user %}
+  <div class="role-banner {{ 'role-banner-manager' if is_manager else 'role-banner-attendant' }}">
+    <span>
+      {% if is_manager %}
+        Shop Manager / Owner — Service Rates, Order Oversight &amp; Operations
+      {% else %}
+        Laundry Attendant / Cashier — Order Intake, Stage Updates &amp; Pickup Billing
+      {% endif %}
+    </span>
+    <span>{{ current_user.full_name or current_user.username }}</span>
+  </div>
+  <header class="topbar">
     <div>
       <a class="brand" href="{{ url_for('dashboard') }}">LSMS</a>
+      <span class="role-tag {{ 'role-tag-manager' if is_manager else 'role-tag-attendant' }}">{{ urole }}</span>
       <a href="{{ url_for('dashboard') }}">Dashboard</a>
       <a href="{{ url_for('orders_list') }}">Orders</a>
-      <a href="{{ url_for('order_create') }}">+ New Order</a>
-      {% if current_user.role == 'Shop Manager / Owner' %}
-      <a href="{{ url_for('services_manage') }}">Services &amp; Rates</a>
+      <a href="{{ url_for('inventory_manage') }}">Inventory</a>
+      {% if not is_manager %}<a href="{{ url_for('order_create') }}">+ New Order</a>{% endif %}
+      {% if is_manager %}
+        <a href="{{ url_for('services_manage') }}">Services &amp; Rates</a>
+            <a href="{{ url_for('reports_view') }}">Reports</a>
       {% endif %}
       <a href="{{ url_for('profile') }}">Profile</a>
     </div>
-    <div>
-      <span class="badge">{{ current_user.full_name }} ({{ current_user.role }})</span>
-      <form class="inline-form" method="post" action="{{ url_for('logout') }}">
-        <button type="submit" class="btn-secondary" style="padding:5px 10px;margin-left:8px;">Logout</button>
-      </form>
+    <div class="nav-right">
+      <a class="btn-sm btn-outline" href="{{ url_for('logout') }}">Logout</a>
     </div>
   </header>
   {% endif %}
 
   <main class="container">
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="alert alert-{{ category }} no-print">{{ message }}</div>
-      {% endfor %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ 'error' if category in ('error', 'danger') else 'success' }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
