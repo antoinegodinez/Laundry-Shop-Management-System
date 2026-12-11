@@ -2,54 +2,68 @@
 {% block title %}Laundry Orders — LSMS{% endblock %}
 {% block content %}
 <div class="card">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-    <h2 style="margin:0;">Laundry Orders</h2>
-    <a class="btn" href="{{ url_for('order_create') }}">+ New Order</a>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <div>
+      <h2 style="margin:0;">Laundry Orders</h2>
+      <p class="muted">Track stages (Received &rarr; Washing &rarr; Drying &rarr; Folding/Pressing &rarr; Ready for Pickup &rarr; Claimed) and balances.</p>
+    </div>
+    <a class="btn" href="{{ url_for('order_create') }}">+ New Laundry Order</a>
   </div>
-  <form method="get" style="display:grid;grid-template-columns:2fr 1fr auto;gap:10px;margin-top:14px;">
-    <input name="q" placeholder="Search by tracking code, customer name, or phone..." value="{{ q }}">
+
+  <form class="filter-bar" method="get" action="{{ url_for('orders_list') }}" style="margin-top:14px;">
+    <input type="text" name="q" value="{{ q or '' }}" placeholder="Search tracking code or customer...">
     <select name="status">
       <option value="">All Stages</option>
       {% for st in order_stages %}
       <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
       {% endfor %}
     </select>
-    <button type="submit">Filter</button>
+    <button type="submit" style="width:auto;margin-top:0;">Filter</button>
+    {% if q or status_filter %}
+    <a class="btn btn-secondary" href="{{ url_for('orders_list') }}">Reset</a>
+    {% endif %}
   </form>
 
+  {% if orders %}
   <table>
     <thead>
       <tr>
         <th>Tracking Code</th>
         <th>Customer</th>
         <th>Stage</th>
-        <th>Due At</th>
         <th>Total</th>
-        <th>Balance</th>
-        <th>Logged By</th>
-        <th></th>
+        <th>Paid</th>
+        <th>Balance Due</th>
+        <th>Action</th>
       </tr>
     </thead>
     <tbody>
       {% for o in orders %}
       <tr>
         <td><strong>{{ o.tracking_code }}</strong></td>
-        <td>{{ o.customer_name }}<br><small>{{ o.customer_phone }}</small></td>
+        <td>{{ o.customer_name or ('Customer #' ~ (o.customer_id or '')) }}</td>
         <td>
-          <span class="badge {% if o.status == 'Claimed' %}badge-ok{% elif (o.due_at|string) < now_iso %}badge-warn{% else %}badge-info{% endif %}">
-            {{ o.status }}
-          </span>
+          {% set s = (o.status or '')|lower %}
+          <span class="badge" style="
+            {% if s == 'received' %}background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;
+            {% elif s == 'washing' %}background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;
+            {% elif s == 'drying' %}background:#fef3c7;color:#b45309;border:1px solid #fcd34d;
+            {% elif 'folding' in s or 'pressing' in s %}background:#f3e8ff;color:#7e22ce;border:1px solid #d8b4fe;
+            {% elif s == 'ready for pickup' %}background:#dcfce7;color:#15803d;border:1px solid #86efac;
+            {% elif s == 'claimed' %}background:#e2e8f0;color:#1e293b;border:1px solid #cbd5e1;
+            {% else %}background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;{% endif %}
+          ">{{ o.status }}</span>
         </td>
-        <td>{{ o.due_at }}</td>
-        <td>PHP {{ "%.2f"|format(o.total_amount) }}</td>
-        <td>PHP {{ "%.2f"|format(o.balance_due) }}</td>
-        <td>{{ o.created_by_name }}</td>
-        <td><a class="btn" style="padding:5px 10px;" href="{{ url_for('order_detail', order_id=o.id) }}">View</a></td>
+        <td>PHP {{ "%.2f"|format((o.total_amount or 0)|float) }}</td>
+        <td>PHP {{ "%.2f"|format((o.amount_paid or 0)|float) }}</td>
+        <td>PHP {{ "%.2f"|format((o.balance_due or 0)|float) }}</td>
+        <td><a class="btn" href="{{ url_for('order_detail', order_id=o.order_id if o.order_id is defined else o.id) }}">Open</a></td>
       </tr>
-      {% else %}
-      <tr><td colspan="8">No matching orders found.</td></tr>
       {% endfor %}
     </tbody>
   </table>
+  {% else %}
+  <p class="muted">No matching orders found.</p>
+  {% endif %}
 </div>
 {% endblock %}

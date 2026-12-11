@@ -119,6 +119,18 @@ class DataStore:
         pk_col = self.PK_MAP.get(pg_table, "id")
         return query_all(f"SELECT * FROM {pg_table} ORDER BY {pk_col} DESC")
 
+
+    def _resolve_order_id(self, explicit_id=None):
+        if explicit_id not in (None, ""):
+            return explicit_id
+        if self._last_order_id not in (None, ""):
+            return self._last_order_id
+        latest = query_one("SELECT order_id FROM laundry_order ORDER BY order_id DESC LIMIT 1")
+        if latest and latest.get("order_id") is not None:
+            self._last_order_id = latest["order_id"]
+            return self._last_order_id
+        return None
+
     def insert(self, table, data=None, doc_id=None, **kwargs):
         if data is None:
             data = {}
