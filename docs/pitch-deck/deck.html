@@ -42,7 +42,7 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
   <img class="logo" src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/frontend/public/favicon.svg" alt="">
   <h1>Laundry Shop Management System</h1>
   <p class="sub">Order intake, laundry workflow, billing, inventory and reports — in one web system</p>
-  <p class="who"><strong>Antoine Federico Godinez</strong><br>SYSARCH32 — System Architecture and Integration<br>Section: SECTION · University of Cebu – Banilad</p>
+  <p class="who"><strong>Antoine Federico Godinez</strong><br>SYSARCH32 — System Architecture and Integration<br>Section: NonBlock · University of Cebu – Banilad</p>
 </section><section class="slide"><div class="kicker">1 · The problem</div><h1>Problem</h1>
 <div class="two"><div>
 <p class="lead">Small laundry shops still run on handwritten logbooks, carbon claim slips and separate spreadsheets.</p>
@@ -53,13 +53,13 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 <li>Garments released while a balance is still unpaid</li>
 <li>Owner spends hours tallying daily sales and checking supplies</li>
 </ul></div>
-<div class="callout"><h3>Why it matters</h3><p>Every lost slip or wrong total is lost money and a lost customer. The owner has no reliable picture of revenue, unpaid balances or low supplies.</p></div></div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">2 · The solution</div><h1>Solution and user roles</h1>
+<div class="callout"><h3>Why it matters</h3><p>Every lost slip or wrong total is lost money and a lost customer. The owner has no reliable picture of revenue, unpaid balances or low supplies.</p></div></div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">2 · The solution</div><h1>Solution and user roles</h1>
 <p class="lead">LSMS is a web system that replaces the logbook: every order, payment, stage change and stock movement is recorded once, with who did it and when.</p>
 <div class="cards3">
 <div class="card"><h3>👩‍💼 Shop Manager</h3><p>Sets service prices and minimums, manages staff accounts, reviews daily/weekly/monthly reports and CSV, monitors overdue orders and low stock, may override release of unpaid orders with a note.</p></div>
 <div class="card"><h3>🧺 Attendant / Cashier</h3><p>Registers customers, creates orders, records partial and full payments, moves orders through the six stages, releases claimed orders, records detergent and supply usage.</p></div>
 <div class="card"><h3>🙋 Customer</h3><p>Receives a claim receipt (printed or emailed) with a tracking code, checks status on the public tracking page or by signing in with Google to see only their own orders.</p></div>
-</div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">3 · Core feature</div><h1>Core feature: order intake → claim receipt → email</h1>
+</div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">3 · Core feature</div><h1>Core feature: order intake → claim receipt → email</h1>
 <div class="two"><div>
 <ol class="steps">
 <li>Attendant picks or registers the customer</li>
@@ -70,7 +70,7 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 <li>Order then moves Received → Washing → Drying → Folding/Pressing → Ready → Claimed; it cannot be claimed with a balance</li>
 </ol>
 <p class="note">Why core: every other module (payments, workflow, reports, inventory) starts from an order. It also uses an external system (EmailJS).</p>
-</div><figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/04-order-detail.jpg" alt=""><figcaption>Order detail: billed quantity, balance, stages, email log</figcaption></figure></div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">4 · Architecture</div><h1>System architecture</h1>
+</div><figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/04-order-detail.jpg" alt=""><figcaption>Order detail: billed quantity, balance, stages, email log</figcaption></figure></div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">4 · Architecture</div><h1>System architecture</h1>
 <div class="diagram"><svg viewBox="0 -34 1180 554" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#102a43"/></marker></defs>
 <rect x="20" y="30" width="190" height="120" rx="10" fill="#f4f6f9" stroke="#6b7785" stroke-width="2"/>
@@ -144,7 +144,7 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 <path d="M 115 30 V -14 H 1050 V 26" fill="none" stroke="#b26a00" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr)"/>
 <text x="580" y="-20" text-anchor="middle" font-size="12.5" font-weight="600" fill="#b26a00">Google Sign-In popup: the browser gets a Google ID token, then sends it to the backend</text>
 </svg></div>
-<p class="note"><b>Style: modular monolith.</b> One Spring Boot application (one deploy, one process, simple to run on localhost) whose code is split into modules with strict boundaries. Chosen because a single shop has low load and one developer — microservices would add network calls, separate deploys and distributed transactions with no benefit, while the module boundaries still let us split a module out later.</p><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">5 · Modules</div><h1>Module boundaries and communication</h1>
+<p class="note"><b>Style: modular monolith.</b> One Spring Boot application (one deploy, one process, simple to run on localhost) whose code is split into modules with strict boundaries. Chosen because a single shop has low load and one developer — microservices would add network calls, separate deploys and distributed transactions with no benefit, while the module boundaries still let us split a module out later.</p><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">5 · Modules</div><h1>Module boundaries and communication</h1>
 <table class="grid">
 <tr><th>Module</th><th>Responsible for</th><th>Owns (Firestore)</th></tr>
 <tr><td>auth</td><td>Staff login, 5-attempt lockout, JWT (30 min), Google sign-in</td><td>—</td></tr>
@@ -157,7 +157,7 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 <tr><td>reports</td><td>Daily/weekly/monthly summaries, CSV, dashboard (read-only)</td><td>—</td></tr>
 <tr><td>notifications</td><td>EmailJS client, log of every email attempt</td><td>emailNotifications</td></tr>
 </table>
-<p class="note"><b>How they communicate:</b> synchronous calls through Spring service classes (constructor injection). Only a module's own service touches its collections. Orders hands notifications a <code>ReceiptEmail</code> DTO, so notifications never reads orders — no circular dependency.</p><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">6 · Integrations</div><h1>External integration 1: Google Sign-In (OAuth 2.0 / OpenID Connect)</h1>
+<p class="note"><b>How they communicate:</b> synchronous calls through Spring service classes (constructor injection). Only a module's own service touches its collections. Orders hands notifications a <code>ReceiptEmail</code> DTO, so notifications never reads orders — no circular dependency.</p><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">6 · Integrations</div><h1>External integration 1: Google Sign-In (OAuth 2.0 / OpenID Connect)</h1>
 <div class="two"><div>
 <h3>What and why</h3>
 <p>Customers sign in with their Google account — no new password to remember. The backend <b>verifies</b> the token with Google and maps the Google email to the customer record; Google sign-in can only ever give the <b>CUSTOMER</b> role.</p>
@@ -172,7 +172,7 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 <li>Checked: aud = our Client ID, iss = accounts.google.com, email verified, not expired</li>
 <li>Mapped to our own <code>GoogleIdentity</code> record → customer lookup by email → our own JWT</li></ul>
 <h3>Code</h3><p><code>auth/GoogleTokenClient.java</code> (Spring RestClient, 3 s connect / 5 s read timeout)</p>
-</div></div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">6 · Integrations</div><h1>External integration 2: EmailJS (claim receipt email)</h1>
+</div></div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">6 · Integrations</div><h1>External integration 2: EmailJS (claim receipt email)</h1>
 <div class="two"><div>
 <h3>What and why</h3>
 <p>EmailJS sends transactional email through the shop's own mailbox without running a mail server. Staff tick "Email receipt" (or click it later) so the customer gets the tracking code and balance in their inbox.</p>
@@ -187,7 +187,7 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
     "tracking_code", "items", "total", "paid",
     "balance", "due_at", "status" } }</pre>
 <p><b>Response:</b> <code>200 "OK"</code> or 4xx/5xx text → mapped to our <code>EmailResult(SENT|FAILED, code, reason)</code> and saved in <code>emailNotifications</code>.</p>
-</div></div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">7 · Sequence diagram</div><h1>Integration flow: create order and email the receipt</h1><div class="diagram tall"><svg viewBox="0 0 1160 590" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+</div></div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">7 · Sequence diagram</div><h1>Integration flow: create order and email the receipt</h1><div class="diagram tall"><svg viewBox="0 0 1160 590" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#102a43"/></marker></defs>
 <rect x="-10" y="8" width="160" height="46" rx="8" fill="#102a43"/>
 <text x="70" y="28" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Attendant</text>
@@ -253,7 +253,7 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 <line x1="250" y1="552" x2="80" y2="552" stroke="#102a43" stroke-width="2.2" stroke-dasharray="6 4"/>
 <polygon points="70,552 82,546 82,558" fill="#102a43"/>
 <text x="160.0" y="545" text-anchor="middle" font-size="14" font-weight="600" fill="#102a43">14. receipt + green / yellow email banner</text>
-</svg></div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">8 · Resilience</div><h1>Integration resilience</h1>
+</svg></div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">8 · Resilience</div><h1>Integration resilience</h1>
 <table class="grid">
 <tr><th>Situation</th><th>What the system does</th><th>What the user sees</th></tr>
 <tr><td>EmailJS slow</td><td>3 s connect / 5 s read timeout, <b>1 retry</b> on timeout or 5xx only</td><td>Waits at most ~10 s, then a warning</td></tr>
@@ -263,22 +263,22 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 <tr><td>Invalid / expired Google token</td><td>Rejected (aud / iss / exp checks) → 401</td><td>"Google sign-in could not be verified"</td></tr>
 <tr><td>Firestore unreachable</td><td>Every call has a 5 s limit; global handler → 503; health shows DOWN</td><td>"Database temporarily unavailable" banner, no crash, form data kept</td></tr>
 </table>
-<p class="note">Principle: <b>commit first, notify second</b> — an external failure can never lose an order or payment.</p><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">9 · Stack</div><h1>Technology stack</h1>
+<p class="note">Principle: <b>commit first, notify second</b> — an external failure can never lose an order or payment.</p><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">9 · Stack</div><h1>Technology stack</h1>
 <div class="cards3">
 <div class="card"><h3>Frontend</h3><ul><li>ReactJS 19 + Vite</li><li>React Router</li><li>Axios (JWT interceptor)</li><li>@react-oauth/google</li><li>Plain CSS, printable receipt</li></ul></div>
 <div class="card"><h3>Backend</h3><ul><li>Java 21, Spring Boot 3.5</li><li>Spring Web, Validation, Security</li><li>JJWT (30-min tokens), BCrypt</li><li>Spring RestClient for external APIs</li><li>Maven</li></ul></div>
 <div class="card"><h3>Data and external</h3><ul><li>Cloud Firestore (Firebase Admin SDK)</li><li>Google OAuth 2.0 tokeninfo</li><li>EmailJS REST API</li><li>PostgreSQL (legacy, migrated once)</li><li>Git + GitHub (feature branches)</li></ul></div>
-</div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">10 · Screenshots</div><h1>Screenshots: running system</h1><div class="shots">
+</div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">10 · Screenshots</div><h1>Screenshots: running system</h1><div class="shots">
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/02-dashboard-manager.jpg" alt=""><figcaption>Manager dashboard: stages, overdue, low stock</figcaption></figure>
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/09-new-order-validation.jpg" alt=""><figcaption>New order: live price + validation error</figcaption></figure>
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/05-reports.jpg" alt=""><figcaption>Reports with CSV export (manager only)</figcaption></figure>
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/06-inventory.jpg" alt=""><figcaption>Consumables with restock / usage history</figcaption></figure>
-</div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">10 · Screenshots</div><h1>Screenshots: access control and customers</h1><div class="shots">
+</div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">10 · Screenshots</div><h1>Screenshots: access control and customers</h1><div class="shots">
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/07-access-denied.jpg" alt=""><figcaption>Attendant blocked from Reports (also 403 from API)</figcaption></figure>
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/08-track-order.jpg" alt=""><figcaption>Public tracking: code + phone number</figcaption></figure>
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/03-orders.jpg" alt=""><figcaption>Orders list with overdue highlighting</figcaption></figure>
 <figure><img src="file:///Users/agodinez/Documents/Laundry-Shop-Management-System-work/docs/screenshots/01-login.jpg" alt=""><figcaption>Staff login + Google sign-in for customers</figcaption></figure>
-</div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">11 · Lessons</div><h1>Challenges and lessons learned</h1>
+</div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">11 · Lessons</div><h1>Challenges and lessons learned</h1>
 <div class="two"><div>
 <h3>Integration problems we hit</h3>
 <ul>
@@ -295,9 +295,9 @@ pre { padding: 10px 12px; line-height: 1.45; white-space: pre-wrap; }
 </ul>
 <h3>Lessons</h3>
 <p>Save first, call external systems second; set timeouts on every outbound call; keep secrets server-side; test the failure path, not just the happy path. The SRS listed email alerts as "Won't Have"; the final requirements needed integrations, so email became an on-demand receipt.</p>
-</div></div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><section class="slide"><div class="kicker">12 · What's next</div><h1>Future improvements</h1>
+</div></div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><section class="slide"><div class="kicker">12 · What's next</div><h1>Future improvements</h1>
 <div class="cards3">
 <div class="card"><h3>For customers</h3><ul><li>SMS status alerts (e.g. Semaphore)</li><li>Online payment (GCash / PayMongo)</li><li>Customer self-registration and pickup booking</li></ul></div>
 <div class="card"><h3>For the shop</h3><ul><li>Automatic consumable deduction per kg washed</li><li>Discounts and loyalty credits (SRS FR-007)</li><li>Machine load planning (8 kg per washer)</li><li>Offline mode when the internet is down</li></ul></div>
 <div class="card"><h3>For the system</h3><ul><li>Deploy to the cloud (Cloud Run + Firebase Hosting)</li><li>Automated tests in CI (GitHub Actions)</li><li>Outbox + background retry for emails</li><li>Multi-branch support</li></ul></div>
-</div><footer>LSMS · Godinez, Antoine Federico · SECTION</footer></section><script>if(location.hash){var n=+location.hash.slice(1);document.querySelectorAll('.slide').forEach(function(s,i){if(i+1!==n)s.style.display='none'})}</script></body></html>
+</div><footer>LSMS · Godinez, Antoine Federico · NonBlock</footer></section><script>if(location.hash){var n=+location.hash.slice(1);document.querySelectorAll('.slide').forEach(function(s,i){if(i+1!==n)s.style.display='none'})}</script></body></html>
