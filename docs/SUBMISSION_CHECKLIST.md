@@ -3,11 +3,11 @@
 Form: https://forms.gle/P36KcZGN6ietADws5
 
 ## A. Finish setup (about 20 min)
-- [ ] **Google Sign-In:** Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web). Authorized JavaScript origin: `http://localhost:5173`. Put the Client ID in `backend/.env` (`GOOGLE_CLIENT_ID`) and `frontend/.env` (`VITE_GOOGLE_CLIENT_ID`). Add your Gmail as a test user on the OAuth consent screen.
-- [ ] **EmailJS:** create an account, connect a Gmail service, and create a template using the variables in the README. Then go to Account → Security → tick "Allow EmailJS API for non-browser applications". Put the 4 values in `backend/.env`.
-- [ ] Restart the backend. The dashboard yellow "EmailJS not configured" banner should be gone.
-- [ ] Give one customer your Gmail address (Customers → Edit).
-- [ ] Do one dry run of the core flow and check that the email arrives.
+- [x] **Google Sign-In:** Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web). Authorized JavaScript origin: `http://localhost:5173`. Put the Client ID in `backend/.env` (`GOOGLE_CLIENT_ID`) and `frontend/.env` (`VITE_GOOGLE_CLIENT_ID`). Add your Gmail as a test user on the OAuth consent screen.
+- [x] **EmailJS:** create an account, connect a Gmail service, and create a template using the variables in the README. Then go to Account → Security → tick "Allow EmailJS API for non-browser applications". Put the 4 values in `backend/.env`.
+- [x] Restart the backend. The dashboard yellow "EmailJS not configured" banner should be gone.
+- [x] Give one customer your Gmail address (Customers → Edit).
+- [x] Do one dry run of the core flow and check that the email arrives.
 
 ## B. Pitch deck
 - [ ] Rebuild with your section: `python3 docs/pitch-deck/build_deck.py <SECTION>`
