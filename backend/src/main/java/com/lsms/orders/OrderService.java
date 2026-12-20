@@ -257,12 +257,12 @@ public class OrderService {
 
     public EmailResult emailReceipt(String id) {
         Order order = get(id);
-        if (order.customerEmail() == null || order.customerEmail().isBlank()) {
-            // The customer may have added an email after the order was created.
-            Customer c = customers.get(order.customerId());
-            if (c.email() == null || c.email().isBlank()) {
-                throw AppException.field("email", "This customer has no email address on file.");
-            }
+        // Always use the customer's current email: it may have been added or corrected after the order was created.
+        Customer c = customers.get(order.customerId());
+        if (c.email() == null || c.email().isBlank()) {
+            throw AppException.field("email", "This customer has no email address on file.");
+        }
+        if (!c.email().equals(order.customerEmail())) {
             fs.await(col().document(id).update("customerEmail", c.email()));
             order = get(id);
         }
