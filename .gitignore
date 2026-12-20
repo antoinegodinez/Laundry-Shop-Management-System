@@ -20,3 +20,15 @@ data/
 Thumbs.db
 .vscode/
 .idea/
+
+# Firebase credentials
+credentials/
+
+# Environment variables
+.env
+# Spring Boot / React build output and local-only files
+backend/target/
+frontend/node_modules/
+frontend/dist/
+node_modules/
+*.local.txt
